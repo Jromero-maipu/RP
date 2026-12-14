@@ -9,6 +9,7 @@
 <style id="antiClickjack">body{display:none!important}</style>
 <script>if(window.self===window.top){document.getElementById("antiClickjack").remove();}else{try{window.top.location=window.self.location.href;}catch(e){}}</script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
 <style>
 :root{--bg:#f5f6f8;--panel:#fff;--panel2:#f4f5f7;--side:#fbfbfc;--text:#1f2430;--muted:#6b7280;--border:#e5e7eb;--accent:#6d5efc;--accent2:#ecebff;--danger:#e5484d;--warn:#f59e0b;--ok:#22a06b;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--today:#e5484d;--weekend:rgba(107,114,128,.06)}
 [data-theme=dark]{--bg:#111318;--panel:#1a1d24;--panel2:#22262f;--side:#15171d;--text:#e6e8ec;--muted:#9aa1ad;--border:#2c313b;--accent:#8b80ff;--accent2:#2a2750;--danger:#ff6b6f;--warn:#fbbf24;--ok:#3dd68c;--shadow:0 1px 3px rgba(0,0,0,.5);--today:#ff6b6f;--weekend:rgba(154,161,173,.05)}
@@ -191,6 +192,23 @@ svg.deps{position:absolute;left:280px;top:0;pointer-events:none;z-index:2;overfl
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 14px;border-radius:9px;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none;font-size:13px}
 .toast.on{opacity:1}
 .kbd{font-size:11px;border:1px solid var(--border);border-radius:4px;padding:0 4px;color:var(--muted)}
+/* Inicio visual · formularios simples */
+body{font-size:14.5px}
+.card{padding:16px 18px;border-radius:14px}
+.kpi{padding:14px 16px;border-radius:14px}.kpi .v{font-size:26px}.kpi .l{font-size:12.5px}
+.btn{padding:7px 13px}.tab{font-size:14px}.lr{font-size:13.5px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:900px){.dgrid{grid-template-columns:1fr}}
+.cbox{position:relative;width:100%}
+.clegend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted);margin:-4px 0 8px}
+.clegend span{display:inline-flex;align-items:center;gap:5px}.clegend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.chint{font-size:11.5px;color:var(--muted);margin-top:6px}
+details.more{margin:4px 0 10px;border:1px solid var(--border);border-radius:10px;padding:2px 12px}
+details.more>summary{cursor:pointer;padding:8px 0;font-size:13px;color:var(--muted);font-weight:600;list-style:none}
+details.more>summary::before{content:'▸ ';}details.more[open]>summary::before{content:'▾ ';}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 140px 28px;gap:6px;margin-bottom:6px}
+.trow input{width:100%}
+.frm details.full{grid-column:1/-1}
 /* Documentación */
 .docgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px}
 @media(max-width:900px){.docgrid{grid-template-columns:1fr}}
@@ -445,6 +463,7 @@ function render(){
   if(UI.view==='campos'&&!isAdmin())UI.view='portafolio';
   const fn={inicio:vInicio,lista:vLista,tablero:vTablero,calendario:vCalendario,gantt:vGantt,carga:vCarga,usuarios:vUsuarios,auditoria:vAuditoria,portafolio:vPortafolio,campos:vCampos,docs:vDocs}[UI.view]||vInicio;
   document.getElementById('main').innerHTML=fn();
+  if(UI.view==='inicio'&&!UI.proj)drawDash();
   if(UI.view==='tablero')bindKanban();
   if(UI.view==='calendario')bindCal();
   if(UI.view==='gantt')afterGantt();
@@ -512,7 +531,7 @@ function vInicio(){
       <div style="display:flex;justify-content:space-between;gap:6px;align-items:center"><b style="display:flex;gap:7px;align-items:center"><span class="d" style="width:10px;height:10px;border-radius:3px;background:${x.color};display:inline-block"></span>${esc(x.nombre)}</b>${semaforo(x)}</div>
       <div class="pbar" style="margin-top:8px"><i style="width:${projProgress(x.id)}%;background:${x.color}"></i>${projExpected(x)!=null?`<b style="left:${projExpected(x)}%"></b>`:''}</div>
       <div class="r"><span>${projProgress(x.id)}% · ${S.tasks.filter(t=>t.proyecto===x.id&&!isDone(t)).length} abiertas</span><span>Entrega ${fmtD(x.fin)||'—'}</span></div></div>`).join('')||'<div class="empty">Sin proyectos</div>'}</div>`:'';
-  return `${head}${kp}<div class="grid">
+  return `${head}${p?kp:vDash()}<div class="grid">
     <div class="card"><h3>${who?'Tareas de '+esc(who):'Mis tareas'}<button class="btn sm" onclick="newTask()">+ Tarea</button></h3>
       ${sec('⚠ Vencidas',late)}${sec('Hoy',hoy)}${sec('Próximos 7 días',sem)}${sec('Más adelante',prox)}${sec('Sin fecha',sin)}
       ${base.length?'':'<div class="empty">Nada pendiente 🎉</div>'}
@@ -521,7 +540,7 @@ function vInicio(){
       <div class="card"><h3>Agenda · próximos 7 días<button class="btn sm" onclick="go('calendario')">Ver calendario</button></h3>
         ${evs.map(e=>`<div class="hrow" onclick="openForm('event','${e.id}')"><span style="width:4px;align-self:stretch;border-radius:3px;background:${e.proyecto?pcolor(e.proyecto):'#9ca3af'}"></span><span class="t">${esc(e.titulo)}</span><span class="muted" style="font-size:12px">${fmtRel(e.fecha)} ${esc(e.hora||'')}</span></div>`).join('')||'<div class="empty">Sin eventos</div>'}</div>
       <div class="card"><h3>Próximos hitos</h3>${hitos.map(t=>hrow(t,!p)).join('')||'<div class="empty">Sin hitos</div>'}</div>
-      ${portfolio}
+      ${p?portfolio:''}
     </div></div>`;
 }
 
@@ -735,16 +754,20 @@ function renderDrawer(){
     <input id="dTitle" class="dtitle" value="${esc(t.titulo)}" onchange="setT('titulo',this.value.trim()||'Sin título')" onkeydown="if(event.key==='Enter')this.blur()">
     <div class="props">
       <span>Estado</span><select onchange="setT('estado',this.value)">${opts(ESTADOS_T,t.estado)}</select>
-      <span>Proyecto</span><select onchange="setT('proyecto',this.value)">${projOpts(t.proyecto,'— Sin proyecto —')}</select>
       <span>Responsable</span><input list="dlPeople" value="${esc(t.responsable)}" onchange="setT('responsable',this.value.trim())" placeholder="Asignar…">
-      <span>Fechas</span><div style="display:flex;gap:6px;align-items:center"><input type="date" value="${t.inicio||''}" onchange="setT('inicio',this.value)"><span class="muted">→</span><input type="date" value="${t.fin||''}" onchange="setT('fin',this.value)" class="${isLate(t)?'late':''}"></div>
+      <span>Vence</span><input type="date" value="${t.fin||''}" onchange="setT('fin',this.value)" class="${isLate(t)?'late':''}">
+      <span>Proyecto</span><select onchange="setT('proyecto',this.value)">${projOpts(t.proyecto,'— Sin proyecto —')}</select>
+    </div>
+    <details class="more" ${UI.drMore?'open':''} ontoggle="UI.drMore=this.open"><summary>Más detalles</summary>
+    <div class="props" style="margin-top:4px">
+      <span>Inicio</span><input type="date" value="${t.inicio||''}" onchange="setT('inicio',this.value)">
       <span>Prioridad</span><select onchange="setT('prioridad',this.value)">${opts(PRIOR,t.prioridad)}</select>
       <span>Horas estimadas</span><input type="number" min="0" step="0.5" value="${t.horas}" onchange="setT('horas',this.value)">
       <span>Avance</span><div style="display:flex;gap:8px;align-items:center"><input type="range" min="0" max="100" step="5" value="${avance(t)}" style="flex:1" oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="setT('avance',this.value)"><b style="width:40px">${avance(t)}%</b></div>
       <span>Depende de</span><select onchange="setT('depende',this.value)">${opts(deps,t.depende,'— Ninguna —')}</select>
       <span>Hito</span><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${t.hito?'checked':''} onchange="setT('hito',this.checked)"> Es entrega / milestone</label>
     </div>
-    ${taskExtrasHtml(t)}
+    ${taskExtrasHtml(t)}</details>
     ${blocks.length?`<div class="muted" style="font-size:12.5px">Bloquea a: ${blocks.map(b=>`<a href="#" onclick="openTask('${b.id}');return false" style="color:var(--accent)">${esc(b.titulo)}</a>`).join(', ')}</div>`:''}
     <div class="sec">Descripción</div><textarea style="width:100%;min-height:70px" placeholder="Detalle, criterios de aceptación, links…" onchange="setT('notas',this.value)">${esc(t.notas)}</textarea>
     <div class="sec"><span>Checklist ${chkTxt(t)}</span></div>
@@ -774,6 +797,7 @@ const FORMS={
 };
 let FCTX=null;
 function openForm(kind,id,defaults){
+  if(kind==='project'&&!id)return newProjectForm(defaults);
   const Fm=FORMS[kind],obj=id?S[Fm.coll].find(x=>x.id===id):null;
   const def={project:{estado:'En curso',prioridad:'Media',color:PALETA[S.projects.length%PALETA.length],inicio:today()},event:{tipo:'Reunión',fecha:today(),proyecto:UI.proj}}[kind];
   const o=Object.assign({},def,defaults||{},obj||{});FCTX={kind,id};
@@ -1090,6 +1114,117 @@ function vAuditoria(){
     <select onchange="ADM.au=this.value;render()">${opts(us,ADM.au,'Todos los usuarios')}</select><span class="muted" style="font-size:12.5px">${rows.length} registros (últimos 2000)</span><div class="spacer"></div><button class="btn" onclick="loadAudit();render()">↻ Actualizar</button></div>
   <div class="card" style="padding:0;overflow-x:auto"><table class="tb"><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr>
   ${rows.slice(0,500).map(r=>`<tr><td class="muted" style="white-space:nowrap">${esc(r.fecha)}</td><td>${esc(r.usuario)}</td><td><b style="color:${col[r.accion]||'inherit'}">${esc(r.accion)}</b></td><td>${esc(r.entidad)}</td><td style="font-size:12.5px">${esc(r.detalle)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Sin registros</td></tr>'}</table></div>`;
+}
+
+/* ============ INICIO VISUAL (gráficos) ============ */
+let DASHC=[];
+const isDarkUI=()=>document.documentElement.getAttribute('data-theme')==='dark';
+function moneyShort(n){n=Number(n)||0;const a=Math.abs(n);if(a>=1e6)return '$ '+(n/1e6).toFixed(1).replace('.',',')+' M';if(a>=1e3)return '$ '+Math.round(n/1e3)+' mil';return '$ '+Math.round(n);}
+function dashProjects(){return S.projects.filter(p=>p.estado!=='Finalizado'&&(!UI.per||p.responsable===UI.per||S.tasks.some(t=>t.proyecto===p.id&&t.responsable===UI.per))&&(!UI.q||(p.nombre+' '+(p.cliente||'')).toLowerCase().includes(UI.q.toLowerCase())));}
+function dashOpen(){return S.tasks.filter(t=>!isDone(t)&&(!UI.per||t.responsable===UI.per)&&match(t));}
+function vDash(){
+  const ps=dashProjects(),open=dashOpen(),late=open.filter(isLate).length;
+  if(!S.projects.length)return `<div class="card" style="text-align:center;padding:36px;margin-bottom:14px"><div style="font-size:18px;font-weight:700;margin-bottom:6px">Cargá tu primer proyecto</div><div class="muted" style="margin-bottom:14px">Nombre, responsable, fecha de entrega y sus tareas, en un solo formulario.</div><button class="btn primary" onclick="openForm('project')">+ Nuevo proyecto</button></div>`;
+  const mf=fieldsOf('proyecto').find(f=>f.tipo==='moneda');
+  const sumM=mf?ps.reduce((s,p)=>s+(Number(xv(p,mf))||0),0):0;
+  const bloq=open.filter(t=>t.estado==='Bloqueada').length;
+  const k4=mf?`<div class="kpi good"><div class="v">${moneyShort(sumM)}</div><div class="l">${esc(mf.nombre)} (total)</div></div>`:`<div class="kpi ${bloq?'bad':''}"><div class="v">${bloq}</div><div class="l">Bloqueadas</div></div>`;
+  const nAv=Math.min(ps.length,14),hAv=Math.max(140,nAv*34+40);
+  const hasPeople=open.some(t=>t.responsable);
+  return `<div class="kpis">
+    <div class="kpi" style="cursor:pointer" onclick="go('portafolio')"><div class="v">${ps.filter(p=>p.estado==='En curso').length}</div><div class="l">Proyectos en curso</div></div>
+    <div class="kpi" style="cursor:pointer" onclick="go('lista')"><div class="v">${open.length}</div><div class="l">Tareas abiertas</div></div>
+    <div class="kpi ${late?'bad':'good'}" style="cursor:pointer" onclick="UI.groupBy='estado';go('lista')"><div class="v">${late}</div><div class="l">Tareas vencidas</div></div>
+    ${k4}</div>
+  <div class="dgrid">
+    <div class="card"><h3>Avance por proyecto<button class="btn sm" onclick="openForm('project')">+ Nuevo proyecto</button></h3>
+      <div class="clegend"><span><i style="background:#3b82f6"></i>Real</span><span><i style="background:#e5484d"></i>Atrasado</span><span><i style="width:0;height:12px;border-left:2.5px dashed var(--text);border-radius:0;background:none"></i>Esperado hoy</span></div>
+      ${ps.length?`<div class="cbox" style="height:${hAv}px"><canvas id="chAv" role="img" aria-label="Avance real de cada proyecto comparado con el esperado por calendario"></canvas></div><div class="chint">Click en una barra para abrir el proyecto${ps.length>nAv?` · se muestran los ${nAv} más atrasados`:''}</div>`:'<div class="empty">Sin proyectos activos</div>'}</div>
+    <div class="card"><h3>Tareas abiertas por persona</h3>
+      <div class="clegend"><span><i style="background:#e5484d"></i>Vencida</span><span><i style="background:#f59e0b"></i>Bloqueada</span><span><i style="background:#3b82f6"></i>En curso</span><span><i style="background:#9ca3af"></i>Pendiente</span></div>
+      ${hasPeople?`<div class="cbox" style="height:${hAv}px"><canvas id="chPer" role="img" aria-label="Tareas abiertas por persona según estado"></canvas></div><div class="chint">Click en una persona para ver sus tareas</div>`:'<div class="empty">Asigná responsables a las tareas para ver este gráfico</div>'}</div>
+  </div>
+  <div class="card" style="margin-bottom:14px"><h3>Vencimientos de las próximas 6 semanas</h3>
+    <div class="cbox" style="height:170px"><canvas id="chVen" role="img" aria-label="Tareas que vencen en cada una de las próximas seis semanas"></canvas></div><div class="chint">Click en una semana para verla en el calendario</div></div>`;
+}
+function drawDash(){
+  DASHC.forEach(c=>{try{c.destroy();}catch(e){}});DASHC=[];
+  if(typeof Chart==='undefined'){document.querySelectorAll('.cbox').forEach(b=>b.innerHTML='<div class="empty">No se pudo cargar la librería de gráficos (¿sin internet?)</div>');return;}
+  const dk=isDarkUI(),ink=dk?'#9aa1ad':'#6b7280',grid=dk?'#2c313b':'#eceef1',blue='#3b82f6',red='#e5484d',amber='#f59e0b',gray=dk?'#4b5563':'#c4c9d1',surf=dk?'#1a1d24':'#ffffff';
+  Chart.defaults.color=ink;Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.font.size=12;
+  const ps=dashProjects(),open=dashOpen(),T=today();
+  // 1. Avance por proyecto (más atrasados primero)
+  const c1=document.getElementById('chAv');
+  if(c1){
+    const rows=ps.map(p=>{const r=projProgress(p.id),e=projExpected(p);return {p,r,e,gap:e==null?-1:e-r};}).sort((a,b)=>b.gap-a.gap||a.p.nombre.localeCompare(b.p.nombre)).slice(0,14);
+    const mark={id:'expMark',afterDatasetsDraw(c){const{ctx,scales:{x,y}}=c;ctx.save();ctx.strokeStyle=dk?'#e6e8ec':'#1f2430';ctx.lineWidth=2.5;ctx.setLineDash([3,2]);rows.forEach((o,i)=>{if(o.e==null)return;const yy=y.getPixelForValue(i),xx=x.getPixelForValue(o.e);ctx.beginPath();ctx.moveTo(xx,yy-14);ctx.lineTo(xx,yy+14);ctx.stroke();});ctx.restore();}};
+    DASHC.push(new Chart(c1,{type:'bar',data:{labels:rows.map(o=>o.p.nombre.length>26?o.p.nombre.slice(0,25)+'…':o.p.nombre),datasets:[{data:rows.map(o=>Math.max(o.r,1)),backgroundColor:rows.map(o=>o.gap>15?red:blue),borderRadius:4,barThickness:16}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>rows[it[0].dataIndex].p.nombre,label:it=>{const o=rows[it.dataIndex];return 'Avance real '+o.r+'%'+(o.e!=null?' · esperado hoy '+o.e+'%':' · sin fechas para calcular lo esperado');}}}},
+        scales:{x:{min:0,max:100,grid:{color:grid},border:{display:false},ticks:{callback:v=>v+'%'}},y:{grid:{display:false},border:{display:false}}},
+        onClick:(e,els)=>{if(els.length)go('inicio',rows[els[0].index].p.id);},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default';}},plugins:[mark]}));
+  }
+  // 2. Tareas abiertas por persona
+  const c2=document.getElementById('chPer');
+  if(c2){
+    const byP={};open.forEach(t=>{if(!t.responsable)return;const o=byP[t.responsable]=byP[t.responsable]||{v:0,b:0,c:0,p:0};if(isLate(t))o.v++;else if(t.estado==='Bloqueada')o.b++;else if(t.estado==='En curso'||t.estado==='En revisión')o.c++;else o.p++;});
+    const names=Object.keys(byP).sort((a,b)=>{const s=o=>o.v+o.b+o.c+o.p;return s(byP[b])-s(byP[a]);}).slice(0,12);
+    const ds=(lbl,k,col)=>({label:lbl,data:names.map(n=>byP[n][k]),backgroundColor:col,borderColor:surf,borderWidth:{top:2},barThickness:18});
+    DASHC.push(new Chart(c2,{type:'bar',data:{labels:names,datasets:[ds('Vencida','v',red),ds('Bloqueada','b',amber),ds('En curso','c',blue),ds('Pendiente','p',gray)]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{mode:'index',filter:it=>it.raw>0}},
+        scales:{x:{stacked:true,grid:{color:grid},border:{display:false},ticks:{precision:0}},y:{stacked:true,grid:{display:false},border:{display:false}}},
+        onClick:(e,els)=>{if(els.length){UI.per=names[els[0].index];go('lista');}},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default';}}}));
+  }
+  // 3. Vencimientos por semana
+  const c3=document.getElementById('chVen');
+  if(c3){
+    const M=mondayOf(T),weeks=[...Array(6)].map((_,i)=>addDays(M,i*7));
+    const cnt=weeks.map(w=>open.filter(t=>t.fin&&t.fin>=w&&t.fin<=addDays(w,6)).length);
+    const lbl=weeks.map((w,i)=>i===0?'Esta semana':'Sem '+fmtD(w));
+    DASHC.push(new Chart(c3,{type:'bar',data:{labels:lbl,datasets:[{data:cnt,backgroundColor:weeks.map((w,i)=>i===0?amber:blue),borderRadius:4,barThickness:28}]},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:it=>it.raw+(it.raw===1?' tarea vence':' tareas vencen')}}},
+        scales:{x:{grid:{display:false},border:{display:false}},y:{grid:{color:grid},border:{display:false},ticks:{precision:0},beginAtZero:true}},
+        onClick:(e,els)=>{if(els.length){UI.calMode='semana';UI.calRef=weeks[els[0].index];go('calendario');}},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default';}}}));
+  }
+}
+
+/* ============ NUEVO PROYECTO (formulario simple con tareas) ============ */
+function npTaskRow(){return `<div class="trow"><input class="npT" placeholder="Tarea (Enter agrega otra)" onkeydown="if(event.key==='Enter'){event.preventDefault();npAddRow(this)}"><input class="npR" list="dlPeople" placeholder="Responsable"><input class="npF" type="date"><button type="button" class="ib" title="Quitar" onclick="this.parentElement.remove()">✕</button></div>`;}
+function npAddRow(from){const box=document.getElementById('npRows');const last=box.lastElementChild;if(from&&last&&!last.contains(from)){const nx=from.parentElement.nextElementSibling;if(nx){nx.querySelector('.npT').focus();return;}}box.insertAdjacentHTML('beforeend',npTaskRow());box.lastElementChild.querySelector('.npT').focus();}
+function newProjectForm(defaults){
+  FCTX=null;const d=Object.assign({responsable:me()||'',inicio:today(),estado:'En curso',prioridad:'Media',color:PALETA[S.projects.length%PALETA.length]},defaults||{});
+  const fs=fieldsOf('proyecto'),key=[fs.find(f=>f.tipo==='seleccion'),fs.find(f=>f.tipo==='moneda')].filter(Boolean),rest=fs.filter(f=>!key.includes(f));
+  const md=document.getElementById('modal');md.style.width='min(680px,100%)';
+  md.innerHTML=`<h3>Nuevo proyecto</h3><form class="frm" id="npForm" onsubmit="event.preventDefault()">
+    <label class="full">Nombre del proyecto *<input id="npN" placeholder="Ej: Bot de turnos por WhatsApp"></label>
+    <label>Responsable<input id="npResp" list="dlPeople" value="${esc(d.responsable)}"></label>
+    <label>Fecha de entrega<input id="npFin" type="date" value="${esc(d.fin||'')}"></label>
+    ${key.map(f=>`<div class="flab">${esc(f.nombre)}${fieldInput(f,undefined)}</div>`).join('')}
+    <div class="full" style="font-weight:700;font-size:13px;color:var(--text);margin-top:6px">Tareas <span class="muted" style="font-weight:400">· opcional, podés agregarlas después</span></div>
+    <div class="full" id="npRows">${npTaskRow()}${npTaskRow()}${npTaskRow()}</div>
+    <div class="full"><button type="button" class="btn sm" onclick="npAddRow()">+ Otra tarea</button></div>
+    <details class="more full"><summary>Más detalles (opcional)</summary><div class="frm" style="padding-bottom:10px">
+      <label>Cliente / área<input id="npCli"></label>
+      <label>Fecha de inicio<input id="npIni" type="date" value="${esc(d.inicio)}"></label>
+      <label>Prioridad<select id="npPri">${opts(PRIOR,d.prioridad)}</select></label>
+      <label>Estado<select id="npEst">${opts(ESTADOS_P,d.estado)}</select></label>
+      <label>Color<input id="npCol" type="color" value="${esc(d.color)}"></label><div></div>
+      <label class="full">Descripción<textarea id="npDesc"></textarea></label>
+      ${rest.map(f=>`<div class="flab ${['texto','url','multiple'].includes(f.tipo)?'full':''}">${esc(f.nombre)}${fieldInput(f,undefined)}</div>`).join('')}
+    </div></details>
+  </form><div class="late" id="npErr" style="font-size:12.5px;margin-top:6px"></div>
+  <div class="mact"><button class="btn" onclick="closeModal()">Cancelar</button><button class="btn primary" onclick="createProjectSimple()">Crear proyecto</button></div>`;
+  document.getElementById('ov').classList.add('on');setTimeout(()=>document.getElementById('npN').focus(),50);
+}
+function createProjectSimple(){
+  const v=id=>(document.getElementById(id)||{}).value||'',err=document.getElementById('npErr');
+  const nombre=v('npN').trim();if(!nombre){err.textContent='Poné un nombre al proyecto';document.getElementById('npN').focus();return;}
+  const ini=v('npIni'),fin=v('npFin');if(ini&&fin&&fin<ini){err.textContent='La entrega no puede ser antes del inicio';return;}
+  const form=document.getElementById('npForm'),now=Date.now(),pid=uid('p');
+  S.projects.push({id:pid,nombre,cliente:v('npCli').trim(),responsable:v('npResp').trim(),estado:v('npEst')||'En curso',prioridad:v('npPri')||'Media',color:v('npCol')||PALETA[S.projects.length%PALETA.length],inicio:ini,fin,descripcion:v('npDesc').trim(),extra:readExtras('proyecto',form,{}),upd:now});
+  let n=0;document.querySelectorAll('#npRows .trow').forEach(r=>{const tt=r.querySelector('.npT').value.trim();if(!tt)return;
+    const tf=r.querySelector('.npF').value;const t={id:uid('t'),proyecto:pid,titulo:tt,responsable:r.querySelector('.npR').value.trim(),inicio:tf&&tf<today()?tf:today(),fin:tf,horas:'',estado:'Pendiente',prioridad:'Media',avance:0,hito:false,depende:'',notas:'',checklist:[],comentarios:[],log:[],extra:{},upd:now};
+    touch(t,'Creada');S.tasks.push(t);n++;});
+  save();closeModal();UI.proj=pid;UI.view='inicio';saveUI();render();toast(`Proyecto creado${n?' con '+n+' tarea'+(n>1?'s':''):''}`);
 }
 
 /* ============ CAMPOS PERSONALIZADOS (estilo Notion) ============ */
