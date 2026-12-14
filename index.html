@@ -313,7 +313,10 @@ const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','
 const DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const PALETA=['#6d5efc','#22a06b','#e5484d','#f59e0b','#0ea5e9','#db2777','#14b8a6','#8b5cf6'];
 const ST_COLOR={'Pendiente':'#9ca3af','En curso':'#3b82f6','Bloqueada':'#e5484d','En revisión':'#f59e0b','Hecha':'#22a06b'};
-const VIEWS=[['inicio','🏠 Inicio'],['docs','📄 Docs'],['lista','☰ Lista'],['tablero','▦ Tablero'],['calendario','📅 Calendario'],['gantt','▬ Gantt'],['carga','👥 Carga'],['portafolio','📊 Portafolio']];
+const VIEWS=[['inicio','🏠 Inicio'],['tareas','✅ Tareas'],['agenda','📅 Calendario'],['portafolio','📊 Proyectos'],['docs','📄 Docs']];
+// Pestañas agrupadas: cada una recuerda su sub-vista (Tareas: lista/tablero/carga · Calendario: mes-semana/Gantt)
+const GROUPS={tareas:[['lista','☰ Lista'],['tablero','▦ Tablero'],['carga','👥 Carga']],agenda:[['calendario','📅 Calendario'],['gantt','▬ Gantt']]};
+const groupOf=v=>Object.keys(GROUPS).find(g=>GROUPS[g].some(([k])=>k===v))||v;
 
 let S={projects:[],tasks:[],events:[],deleted:[]};
 let CFG={gasUrl:'',local:false,capacidad:40,yo:''};
@@ -434,7 +437,7 @@ function applyTheme(t){document.documentElement.setAttribute('data-theme',t);}
 function toggleTheme(){const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';localStorage.setItem(LS_THEME,t);applyTheme(t);render();}
 
 /* ============ RENDER ============ */
-function go(view,pid){if(pid!==undefined)UI.proj=pid;if(view)UI.view=view;if(view==='usuarios'&&serverMode())loadAdmUsers();if(view==='auditoria'&&serverMode())loadAudit();document.getElementById('side').classList.remove('on');saveUI();render();window.scrollTo&&window.scrollTo(0,0);}
+function go(view,pid){if(pid!==undefined)UI.proj=pid;if(view&&GROUPS[view])view=UI['sub_'+view]||GROUPS[view][0][0];if(view){UI.view=view;const g=groupOf(view);if(GROUPS[g])UI['sub_'+g]=view;}if(view==='usuarios'&&serverMode())loadAdmUsers();if(view==='auditoria'&&serverMode())loadAudit();document.getElementById('side').classList.remove('on');saveUI();render();window.scrollTo&&window.scrollTo(0,0);}
 function render(){
   if(_docT)docSaveNow();
   renderSide();renderTop();
@@ -469,8 +472,10 @@ function renderSide(){
 }
 function renderTop(){
   const p=proj(UI.proj);
-  document.getElementById('ttl').innerHTML=p?`<span class="d" style="background:${p.color}"></span>${esc(p.nombre)} <button class="ib" title="Editar proyecto" onclick="openForm('project','${p.id}')">✎</button>`:({inicio:'Inicio',usuarios:'👥 Usuarios',auditoria:'📜 Auditoría',portafolio:'📊 Portafolio',campos:'🧩 Campos personalizados',docs:'📄 Documentación'}[UI.view]||'Todos los proyectos');
-  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<button class="tab ${UI.view===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  document.getElementById('ttl').innerHTML=p?`<span class="d" style="background:${p.color}"></span>${esc(p.nombre)} <button class="ib" title="Editar proyecto" onclick="openForm('project','${p.id}')">✎</button>`:({inicio:'Inicio',usuarios:'👥 Usuarios',auditoria:'📜 Auditoría',portafolio:'📊 Proyectos',campos:'🧩 Campos personalizados',docs:'📄 Documentación'}[UI.view]||'Todos los proyectos');
+  const g=groupOf(UI.view);
+  document.getElementById('tabs').innerHTML=VIEWS.map(([k,l])=>`<button class="tab ${g===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')+
+    (GROUPS[g]?`<span class="spacer"></span><div class="seg" style="align-self:center;margin-bottom:4px">${GROUPS[g].map(([k,l])=>`<button class="${UI.view===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</div>`:'');
   const ps=document.getElementById('perSel');ps.innerHTML=opts(people(),UI.per,'👤 Todas las personas');
 }
 
@@ -1636,7 +1641,7 @@ function openSettings(){
     <button class="btn" onclick="if(confirm('¿Reemplazar todo con datos de ejemplo?')){seed();normalize();save();UI.proj='';closeModal();render();}">Cargar demo</button>
     <button class="btn danger" onclick="if(confirm('¿Borrar TODOS los datos locales?')){S.projects=[];S.tasks=[];S.events=[];UI.proj='';save();closeModal();render();}">Borrar todo</button>`}
   </div>
-  <div class="muted" style="font-size:12px;margin-top:10px">Atajos: <span class="kbd">N</span> nueva tarea · <span class="kbd">/</span> buscar · <span class="kbd">Esc</span> cerrar · <span class="kbd">1</span>–<span class="kbd">8</span> cambiar vista</div>
+  <div class="muted" style="font-size:12px;margin-top:10px">Atajos: <span class="kbd">N</span> nueva tarea · <span class="kbd">/</span> buscar · <span class="kbd">Esc</span> cerrar · <span class="kbd">1</span>–<span class="kbd">5</span> cambiar vista</div>
   <div class="mact"><button class="btn" onclick="closeModal()">Cerrar</button><button class="btn primary" onclick="cfgSave();closeModal();render();toast('Configuración guardada')">Guardar</button></div>`;
   document.getElementById('modal').style.width=srv&&isAdmin()?'min(680px,100%)':'';
   document.getElementById('ov').classList.add('on');
@@ -1659,7 +1664,7 @@ document.addEventListener('keydown',e=>{
   const tg=e.target.tagName;if(['INPUT','TEXTAREA','SELECT'].includes(tg)||e.target.isContentEditable||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='/'){e.preventDefault();document.getElementById('q').focus();}
   else if(e.key==='n'||e.key==='N'){e.preventDefault();newTask();}
-  else if(/^[1-8]$/.test(e.key))go(VIEWS[Number(e.key)-1][0]);
+  else if(/^[1-5]$/.test(e.key))go(VIEWS[Number(e.key)-1][0]);
 });
 applyTheme(localStorage.getItem(LS_THEME)||(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 load();refreshPeople();bindAuth();startAuth();
