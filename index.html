@@ -269,6 +269,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:13px}
   <form id="fBoot"><div style="font-size:13px"><b>Primer ingreso:</b> creá la cuenta de administrador.</div><label>Código de instalación<input id="bCode" required autocomplete="off" placeholder="Lo muestra Apps Script al ejecutar configurarActivadores" style="text-transform:uppercase"></label><label>Usuario<input id="bUser" required autocomplete="username"></label><label>Nombre a mostrar<input id="bNombre" placeholder="Como aparece en las tareas"></label><label>Contraseña (mín. 8, con letras y números)<input id="bPass" type="password" required autocomplete="new-password"></label><label>Repetir contraseña<input id="bPass2" type="password" required autocomplete="new-password"></label><button class="btn primary">Crear administrador</button></form>
   <form id="fLogin"><label>Usuario<input id="lUser" required autocomplete="username"></label><label>Contraseña<input id="lPass" type="password" required autocomplete="current-password"></label><button class="btn primary">Ingresar</button></form>
   <div class="err" id="aErr"></div>
+  <button class="lnk" id="aBootLnk" onclick="showAuth('fBoot')">Primer ingreso: crear el usuario administrador</button>
+  <button class="lnk" onclick="testServer()">Probar la conexión con el servidor</button>
   <button class="lnk" onclick="showAuth('fUrl')">Cambiar servidor</button>
   <button class="lnk" onclick="useLocal()">Probar sin servidor (modo local, sin usuarios)</button>
 </div></div>
@@ -978,7 +980,7 @@ function startAuth(){
   if(SESSION&&SESSION.token){hideAuth();render();pullServer();startPolling();return;}
   showAuth(null);
   jsonpGet({action:'needsBootstrap'},20000).then(p=>showAuth(p&&p.ok&&p.data&&p.data.needsBootstrap?'fBoot':'fLogin'))
-    .catch(()=>showAuth('fLogin','No se pudo verificar el servidor; probá ingresar igual.'));
+    .catch(e=>showAuth('fLogin','No se pudo conectar con el servidor ('+e.message+'). Tocá «Probar la conexión con el servidor» para ver la causa.'));
 }
 function afterAuth(p){
   SESSION={token:p.token,username:p.username,role:p.role,nombre:p.nombre||p.username,idleMin:p.idleMin==null?60:Number(p.idleMin)};touchActivity();CFG.local=false;saveCfg();saveSession();
@@ -993,6 +995,16 @@ function bindAuth(){
     apiPost({type:'login',username:v('lUser').trim(),password:v('lPass')}).then(p=>{if(p&&p.ok){document.getElementById('lPass').value='';afterAuth(p);}else err((p&&p.error)||'No se pudo iniciar sesión');}).catch(e=>err('No se pudo conectar con el servidor: '+e.message));});
   document.getElementById('fBoot').addEventListener('submit',e=>{e.preventDefault();if(v('bPass')!==v('bPass2')){err('Las contraseñas no coinciden');return;}if(!passOk(v('bPass'))){err(PASS_HINT);return;}err('Creando…');
     apiPost({type:'bootstrap',code:v('bCode').trim(),username:v('bUser').trim(),nombre:v('bNombre').trim(),password:v('bPass')}).then(p=>{if(p&&p.ok)afterAuth(p);else err((p&&p.error)||'No se pudo crear la cuenta');}).catch(e=>err('No se pudo conectar con el servidor: '+e.message));});
+}
+function testServer(){
+  const u=apiUrl(),err=m=>document.getElementById('aErr').innerHTML=m;
+  if(!u){showAuth('fUrl');return;}
+  if(!/\/exec(\?|$)/.test(u)){err('⚠️ La URL guardada no termina en <b>/exec</b>. Usá la «URL de la aplicación web» de Implementar › Administrar implementaciones (no la del editor ni la que termina en /dev).');return;}
+  err('Probando…');
+  jsonpGet({action:'needsBootstrap'},20000).then(p=>{
+    if(p&&p.ok)err('<span style="color:var(--ok)">✅ Conexión OK.</span> '+(p.data&&p.data.needsBootstrap?'Todavía no hay usuarios: usá «Primer ingreso».':'Ya hay usuarios: ingresá con el tuyo.'));
+    else err('El servidor respondió con error: '+esc((p&&p.error)||'desconocido'));
+  }).catch(()=>err('❌ No responde. Causas habituales:<br>1) En la implementación, «Quién tiene acceso» tiene que ser <b>Cualquier usuario</b> (no «con cuenta de Google» ni «Solo yo»).<br>2) Falta autorizar: ejecutá <b>configurarActivadores</b> en Apps Script y aceptá los permisos.<br>3) La URL no es la /exec de la implementación.<br><a href="'+esc(u)+'?action=needsBootstrap" target="_blank" rel="noopener" style="color:var(--accent)">Abrir la URL del servidor en otra pestaña</a>: si ves un texto que empieza con {"ok":true… está bien; si ves un login de Google o un error, el problema es la implementación.'));
 }
 function useLocal(){CFG.local=true;saveCfg();try{const r=localStorage.getItem(LS);S=r?JSON.parse(r):null;}catch(e){S=null;}if(!S)seed();normalize();SNAP=null;hideAuth();UI.proj='';render();toast('Modo local: los datos quedan solo en este navegador');}
 function connectServer(){CFG.local=false;saveCfg();startAuth();}
